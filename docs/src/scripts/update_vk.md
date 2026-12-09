@@ -110,8 +110,8 @@ If `commit_changes` and `open_pr` are set to `true`, a PR is opened automaticall
 
 era-contracts requires signed commits, so the workflow creates the commit through the GraphQL
 `createCommitOnBranch` mutation (`.github/scripts/push-signed-commit.sh`) instead of `git commit` and
-`git push`. GitHub signs those commits: the `RELEASE_TOKEN` owner is the author and GitHub the
-committer. The step fails if GitHub returns an unsigned commit.
+`git push`. GitHub signs those commits: the `MATTERLABS_BOTS` GitHub App is the author and GitHub
+the committer. The step fails if GitHub returns an unsigned commit.
 
 ```admonish title="Example PR"
 [era-contracts/pull/2018](https://github.com/matter-labs/era-contracts/pull/2018)
@@ -150,10 +150,10 @@ The script also raises the main-thread stack limit and supplies `RUST_MIN_STACK`
 For v33, dependency checkouts, downloads, and Cargo use the configured
 `MATTERLABS_BOTS` GitHub App with contents-read access scoped to the private
 protocol, private Airbender, and private OS repositories. Public `era-contracts`
-is checked out separately using the workflow token (or `RELEASE_TOKEN` when
-contracts writes are enabled), without requesting access through the app. The app must be
-installed on these repositories. Contracts commits use `RELEASE_TOKEN`,
-which needs write access to the target contracts repository when committing changes. The workflow uses GitHub CLI authentication for release downloads
+is checked out separately using the workflow token. The app must be
+installed on these repositories. Contracts commits and the PR use a second token of the same app,
+scoped to `era-contracts` with contents and pull-requests write and minted only when
+`commit_changes` is set, so the app must be installed on `era-contracts` too. The workflow uses GitHub CLI authentication for release downloads
 and Cargo Git dependencies.
 
 For a local run, first authenticate `gh` and check out the matching wrapper and contracts revisions:
