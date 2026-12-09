@@ -73,10 +73,11 @@ jobs:
       - name: Setup runner
         uses: ./.github/actions/runner-setup
 
+      # era-contracts is public: the workflow token reads it, and the commit below goes
+      # through the API with its own token.
       - name: Checkout contracts
         uses: ./.github/actions/checkout-deps
         with:
-          github_token: ${{ inputs.commit_changes && secrets.RELEASE_TOKEN || github.token }}
           era_contracts_version: ${{ inputs.era_contracts_branch }}
 
       # Same step as in update-vk.yaml; a test keeps the two identical.
@@ -103,9 +104,9 @@ jobs:
       - name: Rotate the ZiSK pins
         timeout-minutes: 60
         env:
-          # zksync-os-zisk and upstream ZiSK are public, so any token reads them;
+          # zksync-os-zisk and upstream ZiSK are public, so the workflow token reads them;
           # docs/src/scripts/update_zisk_vk.md explains the choice.
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
           ZISK_RELEASE_TAG: ${{ inputs.zisk_release_tag }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -134,11 +135,25 @@ jobs:
             ${{ env.WORKSPACE }}/zisk_pr_body.md
           if-no-files-found: error
 
+      # Same step as in update-vk.yaml. Minted right before use: an installation token
+      # lasts one hour.
+      - name: Generate contracts write token
+        if: success() && inputs.commit_changes
+        id: contracts-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ secrets.MATTERLABS_BOTS_APP_ID }}
+          private-key: ${{ secrets.MATTERLABS_BOTS_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: era-contracts
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Commit era-contracts changes
         if: success() && inputs.commit_changes
         working-directory: ${{ env.WORKSPACE }}/era-contracts
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GH_TOKEN: ${{ steps.contracts-token.outputs.token }}
           TARGET_REPOSITORY: matter-labs/era-contracts
           PUSH_SIGNED_COMMIT: ${{ github.workspace }}/.github/scripts/push-signed-commit.sh
           CONTRACTS_BRANCH: ${{ inputs.era_contracts_branch }}

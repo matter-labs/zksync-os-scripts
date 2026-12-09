@@ -140,15 +140,11 @@ On **failed runs**, the workflow saves logs from the workspace `.logs` directory
 
 zksync-os-zisk and upstream ZiSK are public, so reading them needs an authenticated token but no
 repository grant; anonymous API calls are limited to 60 an hour per runner IP. The rotation step
-reads with `RELEASE_TOKEN` and falls back to the workflow token when the secret is unavailable.
+reads with the workflow token, and so does the era-contracts checkout.
 
-It does not use the `MATTERLABS_BOTS` app. `update-vk.yaml` scopes that app's tokens to the
-private repositories it reads, and a token cannot be scoped to a repository outside the app's
-installation (public era-contracts is outside it). A public repository does not need the app.
-
-The era-contracts checkout and commit use the same tokens as `update-vk.yaml`: the workflow token
-for dry runs, and `RELEASE_TOKEN` when `commit_changes` is set. `RELEASE_TOKEN` needs write
-access to era-contracts and authors the signed commit and the PR.
+The commit and the PR use the same token as `update-vk.yaml`: a `MATTERLABS_BOTS` app token scoped
+to era-contracts with contents and pull-requests write, minted only when `commit_changes` is set.
+The app authors the signed commit and the PR, so it must be installed on era-contracts.
 
 ## Script dependencies
 

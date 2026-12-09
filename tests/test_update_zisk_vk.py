@@ -647,6 +647,7 @@ class WorkflowTests(unittest.TestCase):
             "Install the contracts' pinned upstream Foundry",
             "Rotate the ZiSK pins",
             "Upload rotation summary",
+            "Generate contracts write token",
             "Commit era-contracts changes",
         ]
         self.assertEqual(
@@ -654,11 +655,9 @@ class WorkflowTests(unittest.TestCase):
             sorted(self.names.index(name) for name in order),
         )
 
-    def test_reads_releases_with_release_token_or_workflow_token(self):
+    def test_reads_releases_with_workflow_token(self):
         env = self.step("Rotate the ZiSK pins")["env"]
-        self.assertEqual(
-            env["GH_TOKEN"], "${{ secrets.RELEASE_TOKEN || github.token }}"
-        )
+        self.assertEqual(env["GH_TOKEN"], "${{ github.token }}")
         self.assertEqual(env["ZISK_RELEASE_TAG"], "${{ inputs.zisk_release_tag }}")
 
 

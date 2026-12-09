@@ -4,8 +4,8 @@ set -euo pipefail
 # Push one commit that GitHub signs. A commit made with `git commit` and pushed
 # with a token is unsigned, and the repositories these workflows push to require
 # signed commits. GitHub signs the commits the GraphQL `createCommitOnBranch`
-# mutation creates, user tokens such as RELEASE_TOKEN included: the token owner
-# is the author and GitHub the committer.
+# mutation creates, for user tokens and GitHub App installation tokens alike:
+# the token's user or app is the author and GitHub the committer.
 #
 # Adapted from matter-labs/zksync-os-zisk's copy, which pushes to its own
 # repository (GITHUB_REPOSITORY); these workflows push to another one, and
