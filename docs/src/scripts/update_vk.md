@@ -25,6 +25,8 @@ The script updates the following files in the [era-contracts](https://github.com
 - `l1-contracts/contracts/state-transition/verifiers/ZKsyncOSVerifierPlonk.sol` - Plonk verifier contract
 - `tools/verifier-gen/data/ZKsyncOS_plonk_scheduler_key.json` - Plonk verifier key data
 - `AllContractsHashes.json` - recomputed contract hashes
+- `l1-contracts/test/foundry/l1/unit/concrete/state-transition/verifiers/ZKsyncOSVerifierPlonk.t.sol` - the `EXPECTED_VK_HASH` the verifier test asserts, where the contracts line has it
+- `configs/genesis/zksync-os/latest.json` - `recursion_scheduler_level_vk_hash`, where the contracts line has it
 
 [Here is an example of a successful commit](https://github.com/matter-labs/era-contracts/commit/9ddc915c85d1f44c79b5d55e160d384138ed5105) for the reference.
 
