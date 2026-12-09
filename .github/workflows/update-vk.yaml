@@ -20,7 +20,7 @@ on:
         type: string
         required: false
       zkos_wrapper_version:
-        description: 'Wrapper revision matching the prover. Required for v33.1; v33.2 defaults to the pinned PR #49 revision.'
+        description: 'Wrapper revision matching the prover. Required for v33.1; v33.2 defaults to the pinned PR #49 revision, v34.0 to the wrapper the prover pins.'
         type: string
         required: false
       zkos_wrapper_repository:
@@ -43,10 +43,11 @@ on:
         description: '[mandatory] Protocol version to update.'
         type: choice
         required: true
-        default: 'v33.2'
+        default: 'v34.0'
         options:
           - 'v33.1'
           - 'v33.2'
+          - 'v34.0'
       zksync_os_tag:
         description: '[optional] OS release tag. Defaults to the selected protocol mapping.'
         type: string
@@ -60,7 +61,7 @@ on:
         type: string
         required: false
       zkos_wrapper_version:
-        description: 'Wrapper revision matching the prover. Required for v33.1; v33.2 defaults to the pinned PR #49 revision.'
+        description: 'Wrapper revision matching the prover. Required for v33.1; v33.2 defaults to the pinned PR #49 revision, v34.0 to the wrapper the prover pins.'
         type: string
         required: false
       zkos_wrapper_repository:
@@ -95,6 +96,9 @@ env:
   ZKSYNC_FOUNDRY_VERSION_V33: "v0.1.5"
   ZKSYNC_OS_TAG_V33: "v0.5.5"
   ZKOS_WRAPPER_VERSION_V33_2: "f28fbaac166383ef19cabb96ea4c7201a8096cc3"
+  # v34 proves the Airbender v2 build of ZKsync OS 0.7.0 on the wrapper the prover pins.
+  ZKSYNC_OS_TAG_V34: "v0.7.0-v2-rc1"
+  ZKOS_WRAPPER_VERSION_V34: "7ffb060ac3c4adca46688281e18cde56bd927258"
   # To avoid uv warning about cache
   UV_LINK_MODE: copy
   WORKSPACE: "${{ github.workspace }}/workspace"
@@ -121,19 +125,24 @@ jobs:
           WRAPPER_REPOSITORY: ${{ inputs.zkos_wrapper_repository }}
         run: |
           crs_power=24
+          os_tag="$ZKSYNC_OS_TAG_V33"
           case "$PROTOCOL_VERSION" in
             v33.1)
               : "${WRAPPER_VERSION:?v33.1 requires a wrapper revision matching the prover}"
               crs_power=25
               ;;
             v33.2) WRAPPER_VERSION="${WRAPPER_VERSION:-$ZKOS_WRAPPER_VERSION_V33_2}" ;;
+            v34.0)
+              WRAPPER_VERSION="${WRAPPER_VERSION:-$ZKOS_WRAPPER_VERSION_V34}"
+              os_tag="$ZKSYNC_OS_TAG_V34"
+              ;;
             *) echo "Unsupported protocol version: $PROTOCOL_VERSION"; exit 1 ;;
           esac
           : "${CONTRACTS_BRANCH:?$PROTOCOL_VERSION requires an explicit contracts branch}"
           echo "zksync_foundry_version=$ZKSYNC_FOUNDRY_VERSION_V33" >> "$GITHUB_OUTPUT"
           echo "zkos_wrapper_version=$WRAPPER_VERSION" >> "$GITHUB_OUTPUT"
           echo "era_contracts_version=$CONTRACTS_BRANCH" >> "$GITHUB_OUTPUT"
-          echo "zksync_os_tag=${OS_TAG:-$ZKSYNC_OS_TAG_V33}" >> "$GITHUB_OUTPUT"
+          echo "zksync_os_tag=${OS_TAG:-$os_tag}" >> "$GITHUB_OUTPUT"
           echo "zksync_os_repository=${OS_REPOSITORY:-matter-labs/zksync-os-private}" >> "$GITHUB_OUTPUT"
           echo "zkos_wrapper_repository=${WRAPPER_REPOSITORY:-matter-labs/zksync-protocol-private}" >> "$GITHUB_OUTPUT"
           echo "zkos_wrapper_crs_power=$crs_power" >> "$GITHUB_OUTPUT"

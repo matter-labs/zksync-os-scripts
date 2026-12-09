@@ -17,6 +17,7 @@ from scripts.update_vk import (
     prepare_wrapper_stack,
     recompute_hashes_env,
     script,
+    update_vk_hash_pins,
 )
 
 
@@ -145,6 +146,25 @@ class WorkflowVersionTests(unittest.TestCase):
         )
         self.assertEqual(values["zkos_wrapper_crs_power"], "24")
         result, _ = self.select("v33.2")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("contracts branch", result.stderr)
+
+    def test_v34_0_proves_the_0_7_0_v2_build_on_the_prover_wrapper(self):
+        result, values = self.select("v34.0", CONTRACTS_BRANCH="draft/v0.34.0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(values["zksync_os_tag"], "v0.7.0-v2-rc1")
+        self.assertEqual(
+            values["zksync_os_repository"], "matter-labs/zksync-os-private"
+        )
+        self.assertEqual(
+            values["zkos_wrapper_repository"], "matter-labs/zksync-protocol-private"
+        )
+        self.assertEqual(
+            values["zkos_wrapper_version"], "7ffb060ac3c4adca46688281e18cde56bd927258"
+        )
+        self.assertEqual(values["era_contracts_version"], "draft/v0.34.0")
+        self.assertEqual(values["zkos_wrapper_crs_power"], "24")
+        result, _ = self.select("v34.0")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("contracts branch", result.stderr)
 
@@ -585,6 +605,11 @@ class VkGenerationTests(unittest.TestCase):
                 (data / "ZKsyncOSVerifierPlonk.sol").write_text(
                     f"/// @dev Contract was generated from a verification key with a hash of {vk_hash}\n"
                 )
+                genesis = contracts / "configs/genesis/zksync-os/latest.json"
+                genesis.parent.mkdir(parents=True)
+                genesis.write_text(
+                    f'{{"recursion_scheduler_level_vk_hash": "0x{"11" * 32}"}}\n'
+                )
                 download_binary.side_effect = (
                     lambda ctx, tag, repository, asset="multiblock_batch.bin": (
                         workspace / asset
@@ -648,6 +673,68 @@ class VkGenerationTests(unittest.TestCase):
                     (data / "ZKsyncOS_plonk_scheduler_key.json").read_text(),
                     '{"generated":true}',
                 )
+                self.assertEqual(
+                    genesis.read_text(),
+                    f'{{"recursion_scheduler_level_vk_hash": "{vk_hash}"}}\n',
+                )
+
+
+class VkHashPinTests(unittest.TestCase):
+    OLD = "0x" + "11" * 32
+    NEW = "0x" + "42" * 32
+    TEST = (
+        "l1-contracts/test/foundry/l1/unit/concrete/state-transition/verifiers/"
+        "ZKsyncOSVerifierPlonk.t.sol"
+    )
+    GENESIS = "configs/genesis/zksync-os/latest.json"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name)
+
+    def write(self, relative, text):
+        path = self.repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def test_moves_the_test_constant_and_the_genesis_hash(self):
+        test = self.write(
+            self.TEST,
+            f"    bytes32 internal constant EXPECTED_VK_HASH = {self.OLD};\n"
+            f"    bytes32 internal constant OTHER = {self.OLD};\n",
+        )
+        genesis = self.write(
+            self.GENESIS,
+            f'    "fflonk_snark_wrapper_vk_hash": "{self.OLD}",\n'
+            f'    "recursion_scheduler_level_vk_hash": "{self.OLD}"\n',
+        )
+        self.assertEqual(
+            update_vk_hash_pins(self.repo, self.NEW), [self.TEST, self.GENESIS]
+        )
+        self.assertEqual(
+            test.read_text(),
+            f"    bytes32 internal constant EXPECTED_VK_HASH = {self.NEW};\n"
+            f"    bytes32 internal constant OTHER = {self.OLD};\n",
+        )
+        self.assertEqual(
+            genesis.read_text(),
+            f'    "fflonk_snark_wrapper_vk_hash": "{self.OLD}",\n'
+            f'    "recursion_scheduler_level_vk_hash": "{self.NEW}"\n',
+        )
+
+    def test_leaves_a_line_without_the_pins_alone(self):
+        test = self.write(self.TEST, "contract ZKsyncOSVerifierPlonkTest {}\n")
+        self.assertEqual(update_vk_hash_pins(self.repo, self.NEW), [])
+        self.assertEqual(test.read_text(), "contract ZKsyncOSVerifierPlonkTest {}\n")
+
+    def test_rejects_a_file_that_pins_the_hash_twice(self):
+        line = f'"recursion_scheduler_level_vk_hash": "{self.OLD}"\n'
+        genesis = self.write(self.GENESIS, line * 2)
+        with self.assertRaises(ValueError):
+            update_vk_hash_pins(self.repo, self.NEW)
+        self.assertEqual(genesis.read_text(), line * 2)
 
 
 if __name__ == "__main__":

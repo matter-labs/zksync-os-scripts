@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import resource
 import tempfile
 
@@ -17,6 +18,49 @@ WRAPPER_STACK_BYTES = 256 * 1024 * 1024
 # Directory of an upstream Foundry build for era-contracts lines that pin one;
 # update-vk.yaml sets it from the contracts' .github/foundry-versions.env.
 UPSTREAM_FOUNDRY_DIR_ENV = "UPSTREAM_FOUNDRY_DIR"
+
+
+# Copies of the verification key hash that era-contracts keeps outside the generated
+# verifier, as (path, pattern); group 2 of the pattern is the hash.
+VK_HASH_PINS = (
+    (
+        (
+            "l1-contracts/test/foundry/l1/unit/concrete/state-transition/verifiers/"
+            "ZKsyncOSVerifierPlonk.t.sol"
+        ),
+        re.compile(
+            r"(\bbytes32\s+internal\s+constant\s+EXPECTED_VK_HASH\s*=\s*)"
+            r"(0x[0-9a-fA-F]{64})(\s*;)"
+        ),
+    ),
+    (
+        "configs/genesis/zksync-os/latest.json",
+        re.compile(
+            r'("recursion_scheduler_level_vk_hash"\s*:\s*")(0x[0-9a-fA-F]{64})(")'
+        ),
+    ),
+)
+
+
+def update_vk_hash_pins(repo_dir: Path, vk_hash: str) -> list[str]:
+    """Moves era-contracts' copies of the key hash to `vk_hash`; returns the paths that pin it.
+
+    Without this the workflow's commit leaves the verifier test failing and the genesis
+    config on the old key, and someone has to push the fix by hand. A contracts line that
+    lacks one of the files, or whose file does not pin the hash, is left as it is.
+    """
+    pinned = []
+    for relative, pattern in VK_HASH_PINS:
+        path = repo_dir / relative
+        if not path.is_file():
+            continue
+        source, count = pattern.subn(rf"\g<1>{vk_hash}\g<3>", path.read_text())
+        if count > 1:
+            raise ValueError(f"{path}: expected one key hash, found {count}")
+        if count == 1:
+            path.write_text(source)
+            pinned.append(relative)
+    return pinned
 
 
 def prepare_wrapper_stack() -> None:
@@ -215,6 +259,8 @@ def script(ctx: ScriptCtx) -> None:
         vk_hash = utils.extract_vk_hash(verifiers_dir / "ZKsyncOSVerifierPlonk.sol")
         (ctx.workspace / "vk_hash.txt").write_text(vk_hash + "\n", encoding="utf-8")
         ctx.logger.info("Generated verification key hash: %s", vk_hash)
+        for pinned in update_vk_hash_pins(ctx.repo_dir, vk_hash):
+            ctx.logger.info("Moved the key hash in %s", pinned)
 
     # ------------------------------------------------------------------ #
     # Update test hashes

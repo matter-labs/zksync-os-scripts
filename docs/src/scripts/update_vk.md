@@ -25,6 +25,8 @@ The script updates the following files in the [era-contracts](https://github.com
 - `l1-contracts/contracts/state-transition/verifiers/ZKsyncOSVerifierPlonk.sol` - Plonk verifier contract
 - `tools/verifier-gen/data/ZKsyncOS_plonk_scheduler_key.json` - Plonk verifier key data
 - `AllContractsHashes.json` - recomputed contract hashes
+- `l1-contracts/test/foundry/l1/unit/concrete/state-transition/verifiers/ZKsyncOSVerifierPlonk.t.sol` - the `EXPECTED_VK_HASH` the verifier test asserts, where the contracts line has it
+- `configs/genesis/zksync-os/latest.json` - `recursion_scheduler_level_vk_hash`, where the contracts line has it
 
 [Here is an example of a successful commit](https://github.com/matter-labs/era-contracts/commit/9ddc915c85d1f44c79b5d55e160d384138ed5105) for the reference.
 
@@ -63,7 +65,7 @@ which should be specified via corresponding path environment variables:
 | Repository    | Env Variable        | Protocol version → Branch Mapping |
 | :------------ | :------------------ | :----------------------- |
 | [era-contracts](https://github.com/matter-labs/era-contracts) | `REPO_DIR`          | Explicit branch or revision (e.g. `v0.33.2`) |
-| `matter-labs/zksync-protocol-private` | `ZKOS_WRAPPER_PATH` | **v33.1** → explicit revision; **v33.2** → pinned PR #49 revision |
+| `matter-labs/zksync-protocol-private` | `ZKOS_WRAPPER_PATH` | **v33.1** → explicit revision; **v33.2** → pinned PR #49 revision; **v34.0** → the prover's `7ffb060a` |
 
 Please, additionally check [protocol compatibility](../protocol-compatibility.md) to ensure the correct versions are used.
 ```
@@ -87,7 +89,7 @@ that can be triggered manually via GitHub Actions UI interface.
 | `zksync_os_tag`        | ❌       | OS release tag; defaults to the protocol mapping. |
 | `zksync_os_repository` | ❌       | OS release repository (`owner/name`); defaults to the protocol mapping. |
 | `era_contracts_branch` | ✅       | Contracts branch or revision. |
-| `zkos_wrapper_version` | v33.1 only | Wrapper revision matching the prover; v33.2 defaults to `f28fbaac166383ef19cabb96ea4c7201a8096cc3`. |
+| `zkos_wrapper_version` | v33.1 only | Wrapper revision matching the prover; v33.2 defaults to `f28fbaac166383ef19cabb96ea4c7201a8096cc3`, v34.0 to `7ffb060ac3c4adca46688281e18cde56bd927258`. |
 | `zkos_wrapper_repository` | ❌   | Wrapper repository (`owner/name`); defaults to the protocol mapping. |
 | `commit_changes`       | ❌       | Whether to commit the updated keys. Defaults to `true`.        |
 | `open_pr`              | ❌       | Whether to open a PR. Defaults to `true`.                      |
@@ -201,6 +203,19 @@ by the CLI and `generation-manifest.json` with resolved source commits, OS asset
 SHA-256 hashes, and CRS selection. Verify these against the prover pins and
 bundled program before registering the generated hash. VK generation alone does
 not verify a real proof under the new key.
+
+### Protocol v34.0
+
+v34.0 proves the Airbender v2 build of ZKsync OS 0.7.0 (`matter-labs/zksync-os-private`,
+`v0.7.0-v2-rc1`) on the proving stack of v33.2: the wrapper revision the prover pins,
+`7ffb060ac3c4adca46688281e18cde56bd927258`, and the 2^24 setup. As for v33.x, the contracts
+revision is explicit:
+
+```bash
+gh workflow run update-vk.yaml --repo matter-labs/zksync-os-scripts \
+  -f protocol_version=v34.0 \
+  -f era_contracts_branch=draft/v0.34.0
+```
 
 ### Contracts that pin upstream Foundry
 
